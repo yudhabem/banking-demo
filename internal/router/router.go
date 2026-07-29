@@ -4,33 +4,74 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/yudhabem/banking-demo/internal/config"
 	"github.com/yudhabem/banking-demo/internal/handler"
 	"github.com/yudhabem/banking-demo/internal/repository"
 	"github.com/yudhabem/banking-demo/internal/service"
 )
 
-func Setup(cfg *config.Config, db *pgxpool.Pool) *gin.Engine {
+func SetupRouter(db *pgxpool.Pool) *gin.Engine {
 
 	r := gin.Default()
 
-	// Health
-	healthHandler := handler.NewHealthHandler(cfg)
+	// ============================================
+	// Repository
+	// ============================================
 
-	// User
 	userRepo := repository.NewUserRepository(db)
-	userService := service.NewUserService(userRepo)
-	userHandler := handler.NewUserHandler(userService)
 
-	// Account
 	accountRepo := repository.NewAccountRepository(db)
-	accountService := service.NewAccountService(accountRepo)
-	accountHandler := handler.NewAccountHandler(accountService)
 
+	transactionRepo := repository.NewTransactionRepository()
+
+	// ============================================
+	// Service
+	// ============================================
+
+	userService := service.NewUserService(
+		userRepo,
+	)
+
+	accountService := service.NewAccountService(
+		accountRepo,
+	)
+
+	transferService := service.NewTransferService(
+		db,
+		accountRepo,
+		transactionRepo,
+	)
+
+	// ============================================
+	// Handler
+	// ============================================
+
+	userHandler := handler.NewUserHandler(
+		userService,
+	)
+
+	accountHandler := handler.NewAccountHandler(
+		accountService,
+	)
+
+	transferHandler := handler.NewTransferHandler(
+		transferService,
+	)
+
+	// ============================================
 	// Routes
-	r.GET("/health", healthHandler.Health)
-	r.GET("/users", userHandler.FindAll)
-	r.GET("/accounts", accountHandler.FindAll)
+	// ============================================
+
+	r.GET("/health", func(c *gin.Context) {
+		c.JSON(200, gin.H{
+			"status": "UP",
+		})
+	})
+
+	r.GET("/users", userHandler.GetUsers)
+
+	r.GET("/accounts", accountHandler.GetAccounts)
+
+	r.POST("/transfer", transferHandler.Transfer)
 
 	return r
 }
