@@ -22,8 +22,15 @@ func Setup(cfg *config.Config, db *pgxpool.Pool) *gin.Engine {
 	userService := service.NewUserService(userRepo)
 	userHandler := handler.NewUserHandler(userService)
 
+	// Account
+	accountRepo := repository.NewAccountRepository(db)
+	accountService := service.NewAccountService(accountRepo)
+	accountHandler := handler.NewAccountHandler(accountService)
+
+	// Routes
 	r.GET("/health", healthHandler.Health)
 	r.GET("/users", userHandler.FindAll)
+	r.GET("/accounts", accountHandler.FindAll)
 
 	return r
 }
