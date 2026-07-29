@@ -1,10 +1,13 @@
 package router
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yudhabem/banking-demo/internal/handler"
+	"github.com/yudhabem/banking-demo/internal/middleware"
 	"github.com/yudhabem/banking-demo/internal/repository"
 	"github.com/yudhabem/banking-demo/internal/service"
 )
@@ -13,65 +16,53 @@ func SetupRouter(db *pgxpool.Pool) *gin.Engine {
 
 	r := gin.Default()
 
-	// ============================================
+	// =========================
 	// Repository
-	// ============================================
-
+	// =========================
 	userRepo := repository.NewUserRepository(db)
-
 	accountRepo := repository.NewAccountRepository(db)
-
 	transactionRepo := repository.NewTransactionRepository()
 
-	// ============================================
+	// =========================
 	// Service
-	// ============================================
-
-	userService := service.NewUserService(
-		userRepo,
-	)
-
-	accountService := service.NewAccountService(
-		accountRepo,
-	)
-
+	// =========================
+	userService := service.NewUserService(userRepo)
+	accountService := service.NewAccountService(accountRepo)
+	authService := service.NewAuthService(userRepo)
 	transferService := service.NewTransferService(
 		db,
 		accountRepo,
 		transactionRepo,
 	)
 
-	// ============================================
+	// =========================
 	// Handler
-	// ============================================
+	// =========================
+	userHandler := handler.NewUserHandler(userService)
+	accountHandler := handler.NewAccountHandler(accountService)
+	authHandler := handler.NewAuthHandler(authService)
+	transferHandler := handler.NewTransferHandler(transferService)
 
-	userHandler := handler.NewUserHandler(
-		userService,
-	)
-
-	accountHandler := handler.NewAccountHandler(
-		accountService,
-	)
-
-	transferHandler := handler.NewTransferHandler(
-		transferService,
-	)
-
-	// ============================================
-	// Routes
-	// ============================================
-
+	// =========================
+	// Public Routes
+	// =========================
 	r.GET("/health", func(c *gin.Context) {
-		c.JSON(200, gin.H{
+		c.JSON(http.StatusOK, gin.H{
 			"status": "UP",
 		})
 	})
 
-	r.GET("/users", userHandler.GetUsers)
+	r.POST("/login", authHandler.Login)
 
-	r.GET("/accounts", accountHandler.GetAccounts)
+	// =========================
+	// Protected Routes
+	// =========================
+	api := r.Group("/api")
+	api.Use(middleware.AuthMiddleware())
 
-	r.POST("/transfer", transferHandler.Transfer)
+	api.GET("/users", userHandler.FindAll)
+	api.GET("/accounts", accountHandler.FindAll)
+	api.POST("/transfer", transferHandler.Transfer)
 
 	return r
 }

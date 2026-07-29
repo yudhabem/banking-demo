@@ -12,7 +12,7 @@ func main() {
 
 	cfg := config.Load()
 
-	db, err := database.NewPostgres(cfg)
+	db, err := database.Connect(cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
