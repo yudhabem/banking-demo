@@ -3,26 +3,27 @@ package main
 import (
 	"log"
 
-	"github.com/gin-gonic/gin"
-
 	"github.com/yudhabem/banking-demo/internal/config"
+	"github.com/yudhabem/banking-demo/internal/database"
+	"github.com/yudhabem/banking-demo/internal/router"
 )
 
 func main() {
 
 	cfg := config.Load()
 
-	r := gin.Default()
+	db, err := database.Connect(cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
 
-	r.GET("/health", func(c *gin.Context) {
-		c.JSON(200, gin.H{
-			"status": "UP",
-			"app":    cfg.AppName,
-		})
-	})
+	r := router.Setup(cfg,db)
 
 	log.Printf("Application : %s", cfg.AppName)
 	log.Printf("Listening on :%s", cfg.AppPort)
 
-	r.Run(":" + cfg.AppPort)
+	if err := r.Run(":" + cfg.AppPort); err != nil {
+		log.Fatal(err)
+	}
 }
