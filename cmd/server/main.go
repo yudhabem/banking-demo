@@ -5,10 +5,12 @@ import (
 
 	"github.com/yudhabem/banking-demo/internal/config"
 	"github.com/yudhabem/banking-demo/internal/database"
+	"github.com/yudhabem/banking-demo/internal/logger"
 	"github.com/yudhabem/banking-demo/internal/router"
 )
 
 func main() {
+	logger.Init()
 
 	cfg := config.Load()
 
@@ -20,7 +22,9 @@ func main() {
 
 	r := router.SetupRouter(db)
 
-	log.Println("Server running on :8080")
+	logger.Log.Info("banking-demo started",
+		"port", 8080,
+	)
 
 	if err := r.Run(":8080"); err != nil {
 		log.Fatal(err)

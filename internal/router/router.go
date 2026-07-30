@@ -10,11 +10,15 @@ import (
 	"github.com/yudhabem/banking-demo/internal/middleware"
 	"github.com/yudhabem/banking-demo/internal/repository"
 	"github.com/yudhabem/banking-demo/internal/service"
+	"github.com/yudhabem/banking-demo/internal/logger"
 )
 
 func SetupRouter(db *pgxpool.Pool) *gin.Engine {
 
 	r := gin.Default()
+
+	r.Use(middleware.RequestID())
+	r.Use(logger.Middleware())
 
 	// =========================
 	// Repository
@@ -67,6 +71,7 @@ func SetupRouter(db *pgxpool.Pool) *gin.Engine {
 	api.Use(middleware.AuthMiddleware())
 
 	api.GET("/accounts", accountHandler.FindAll)
+	api.GET("/balance", accountHandler.Balance)
 
 	api.GET("/history", transferHandler.History)
 
