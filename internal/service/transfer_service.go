@@ -89,14 +89,18 @@ func (s *TransferService) Transfer(req dto.TransferRequest) error {
 		return err
 	}
 
+	fromID := fromAccount.ID
+	toID := toAccount.ID
+
 	// Simpan histori transaksi
 	transaction := &model.Transaction{
-		ReferenceNo:   uuid.NewString(),
-		FromAccountID: fromAccount.ID,
-		ToAccountID:   toAccount.ID,
-		Amount:        req.Amount,
-		Description:   req.Description,
-		Status:        "SUCCESS",
+		ReferenceNo:     uuid.NewString(),
+		TransactionType: "TRANSFER",
+		FromAccountID:   &fromID,
+		ToAccountID:     &toID,
+		Amount:          req.Amount,
+		Description:     req.Description,
+		Status:          "SUCCESS",
 	}
 
 	if err := s.transactionRepo.Create(tx, transaction); err != nil {
@@ -108,4 +112,141 @@ func (s *TransferService) Transfer(req dto.TransferRequest) error {
 	}
 
 	return nil
+}
+
+func (s *TransferService) Topup(userID string, amount float64, description string) error {
+
+        ctx := context.Background()
+
+        tx, err := s.db.Begin(ctx)
+        if err != nil {
+                return err
+        }
+
+        defer func() {
+                _ = tx.Rollback(ctx)
+        }()
+
+        account, err := s.accountRepo.FindByUserID(userID)
+        if err != nil {
+                return fmt.Errorf("account not found")
+        }
+
+        if err := s.accountRepo.Credit(
+                tx,
+                account.ID,
+                amount,
+        ); err != nil {
+                return err
+        }
+
+        toID := account.ID
+
+        transaction := &model.Transaction{
+                ReferenceNo:     uuid.NewString(),
+                TransactionType: "TOPUP",
+                FromAccountID:   nil,
+                ToAccountID:     &toID,
+                Amount:          amount,
+                Description:     description,
+                Status:          "SUCCESS",
+        }
+
+        if err := s.transactionRepo.Create(
+                tx,
+                transaction,
+        ); err != nil {
+                return err
+        }
+
+        if err := tx.Commit(ctx); err != nil {
+                return err
+        }
+
+        return nil
+}
+
+func (s *TransferService) Withdraw(
+	userID string,
+	amount float64,
+	description string,
+) error {
+
+	ctx := context.Background()
+
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	account, err := s.accountRepo.FindByUserID(userID)
+	if err != nil {
+		return fmt.Errorf("account not found")
+	}
+
+	if account.Balance < amount {
+		return fmt.Errorf("insufficient balance")
+	}
+
+	if err := s.accountRepo.Debit(
+		tx,
+		account.ID,
+		amount,
+	); err != nil {
+		return err
+	}
+
+	fromID := account.ID
+
+	transaction := &model.Transaction{
+		ReferenceNo:     uuid.NewString(),
+		TransactionType: "WITHDRAW",
+		FromAccountID:   &fromID,
+		ToAccountID:     nil,
+		Amount:          amount,
+		Description:     description,
+		Status:          "SUCCESS",
+	}
+
+	if err := s.transactionRepo.Create(
+		tx,
+		transaction,
+	); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (s *TransferService) History(userID string) ([]dto.HistoryResponse, error) {
+
+	ctx := context.Background()
+
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	histories, err := s.transactionRepo.FindHistoryByUserID(tx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+
+	return histories, nil
 }

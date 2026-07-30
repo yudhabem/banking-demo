@@ -19,6 +19,43 @@ func NewAccountRepository(db *pgxpool.Pool) *AccountRepository {
 	}
 }
 
+// Create inserts a new account.
+func (r *AccountRepository) Create(account *model.Account) error {
+
+	_, err := r.db.Exec(
+		context.Background(),
+		`
+		INSERT INTO accounts (
+			user_id,
+			account_number,
+			account_name,
+			account_type,
+			currency,
+			balance,
+			status
+		)
+		VALUES (
+			$1,
+			$2,
+			$3,
+			$4,
+			$5,
+			$6,
+			$7
+		)
+		`,
+		account.UserID,
+		account.AccountNumber,
+		account.AccountName,
+		account.AccountType,
+		account.Currency,
+		account.Balance,
+		account.Status,
+	)
+
+	return err
+}
+
 func (r *AccountRepository) FindAll() ([]model.Account, error) {
 
 	rows, err := r.db.Query(
@@ -68,6 +105,47 @@ func (r *AccountRepository) FindAll() ([]model.Account, error) {
 	}
 
 	return accounts, nil
+}
+
+func (r *AccountRepository) FindByUserID(userID string) (*model.Account, error) {
+
+	var account model.Account
+
+	err := r.db.QueryRow(
+		context.Background(),
+		`
+		SELECT
+			id,
+			user_id,
+			account_number,
+			account_name,
+			account_type,
+			currency,
+			balance,
+			status,
+			created_at
+		FROM accounts
+		WHERE user_id = $1
+		LIMIT 1
+		`,
+		userID,
+	).Scan(
+		&account.ID,
+		&account.UserID,
+		&account.AccountNumber,
+		&account.AccountName,
+		&account.AccountType,
+		&account.Currency,
+		&account.Balance,
+		&account.Status,
+		&account.CreatedAt,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &account, nil
 }
 
 func (r *AccountRepository) FindByAccountNumber(accountNumber string) (*model.Account, error) {

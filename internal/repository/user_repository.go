@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yudhabem/banking-demo/internal/model"
@@ -146,4 +147,105 @@ func (r *UserRepository) FindByUsername(username string) (*model.User, error) {
 	}
 
 	return &user, nil
+}
+
+// ExistsByUsername checks whether username already exists.
+func (r *UserRepository) ExistsByUsername(username string) (bool, error) {
+
+	var exists bool
+
+	err := r.db.QueryRow(
+		context.Background(),
+		`
+		SELECT EXISTS(
+			SELECT 1
+			FROM users
+			WHERE username = $1
+		)
+		`,
+		username,
+	).Scan(&exists)
+
+	if err != nil {
+		return false, err
+	}
+
+	return exists, nil
+}
+
+// ExistsByEmail checks whether email already exists.
+func (r *UserRepository) ExistsByEmail(email string) (bool, error) {
+
+	var exists bool
+
+	err := r.db.QueryRow(
+		context.Background(),
+		`
+		SELECT EXISTS(
+			SELECT 1
+			FROM users
+			WHERE email = $1
+		)
+		`,
+		email,
+	).Scan(&exists)
+
+	if err != nil {
+		return false, err
+	}
+
+	return exists, nil
+}
+
+// Create inserts a new user.
+func (r *UserRepository) Create(user *model.User) error {
+
+	return r.CreateTx(r.db, user)
+}
+
+// CreateTx inserts a user using transaction.
+func (r *UserRepository) CreateTx(
+	db interface {
+		QueryRow(context.Context, string, ...any) pgx.Row
+	},
+	user *model.User,
+) error {
+
+	err := db.QueryRow(
+		context.Background(),
+		`
+		INSERT INTO users
+		(
+			name,
+			username,
+			email,
+			password,
+			role,
+			status
+		)
+		VALUES
+		(
+			$1,
+			$2,
+			$3,
+			$4,
+			$5,
+			$6
+		)
+		RETURNING
+			id,
+			created_at
+		`,
+		user.Name,
+		user.Username,
+		user.Email,
+		user.Password,
+		user.Role,
+		user.Status,
+	).Scan(
+		&user.ID,
+		&user.CreatedAt,
+	)
+
+	return err
 }

@@ -28,7 +28,12 @@ func SetupRouter(db *pgxpool.Pool) *gin.Engine {
 	// =========================
 	userService := service.NewUserService(userRepo)
 	accountService := service.NewAccountService(accountRepo)
-	authService := service.NewAuthService(userRepo)
+
+	authService := service.NewAuthService(
+		userRepo,
+		accountRepo,
+	)
+
 	transferService := service.NewTransferService(
 		db,
 		accountRepo,
@@ -53,6 +58,7 @@ func SetupRouter(db *pgxpool.Pool) *gin.Engine {
 	})
 
 	r.POST("/login", authHandler.Login)
+	r.POST("/register", authHandler.Register)
 
 	// =========================
 	// Protected Routes
@@ -60,9 +66,22 @@ func SetupRouter(db *pgxpool.Pool) *gin.Engine {
 	api := r.Group("/api")
 	api.Use(middleware.AuthMiddleware())
 
-	api.GET("/users", userHandler.FindAll)
 	api.GET("/accounts", accountHandler.FindAll)
+
+	api.GET("/history", transferHandler.History)
+
+	api.POST("/topup", transferHandler.Topup)
+	api.POST("/withdraw", transferHandler.Withdraw)
 	api.POST("/transfer", transferHandler.Transfer)
+
+	// =========================
+	// ADMIN Routes
+	// =========================
+	admin := api.Group("/admin")
+	admin.Use(middleware.RequireRole("ADMIN"))
+	{
+		admin.GET("/users", userHandler.FindAll)
+	}
 
 	return r
 }
