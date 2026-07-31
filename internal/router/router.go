@@ -6,17 +6,27 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
+
+	"github.com/yudhabem/banking-demo/internal/config"
 	"github.com/yudhabem/banking-demo/internal/handler"
+	"github.com/yudhabem/banking-demo/internal/logger"
 	"github.com/yudhabem/banking-demo/internal/middleware"
 	"github.com/yudhabem/banking-demo/internal/repository"
 	"github.com/yudhabem/banking-demo/internal/service"
-	"github.com/yudhabem/banking-demo/internal/logger"
 )
 
-func SetupRouter(db *pgxpool.Pool) *gin.Engine {
+func SetupRouter(cfg *config.Config, db *pgxpool.Pool) *gin.Engine {
 
-	r := gin.Default()
+	r := gin.New()
 
+	// Recovery middleware
+	r.Use(gin.Recovery())
+
+	// OpenTelemetry middleware
+	r.Use(otelgin.Middleware(cfg.ServiceName))
+
+	// Custom middleware
 	r.Use(middleware.RequestID())
 	r.Use(logger.Middleware())
 
